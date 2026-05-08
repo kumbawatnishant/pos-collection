@@ -1,0 +1,55 @@
+/* === RECEIPT CONTAINER === */
+.receipt{
+  width:80mm;
+  max-width:320px;
+  background:#fff;
+  color:#333;
+  font-family:'Courier New', Courier, monospace;
+  font-size:13px;
+  line-height:1.4;
+  padding:12px 10px;
+  margin:0 auto;
+}
+
+.receipt-header{ text-align:center; margin-bottom:8px; }
+.receipt-logo{ width:60px; height:auto; margin:0 auto 4px; }
+.receipt-header h1{
+  font-size:11px;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:0.5px;
+  margin:2px 0;
+  color:#444;
+}
+.receipt-header h2{ font-size:13px; font-weight:700; margin:4px 0; color:#222; }
+
+.receipt-plaza{ text-align:center; font-size:12px; margin-bottom:10px; color:#444; }
+.receipt-plaza p{ margin:2px 0; }
+
+.receipt-row{ display:flex; justify-content:space-between; margin:3px 0; }
+.receipt-label{ flex:1; text-align:left; }
+.receipt-value{ flex:1; text-align:right; font-weight:700; }
+.receipt-label::after{ content:" :"; }
+
+.receipt-divider{
+  border:none;
+  border-top:1.5px dashed #888;
+  margin:10px 0;
+  width:100%;
+}
+
+.receipt-overweight{ font-size:12px; color:#555; }
+.receipt-overweight .section-title{
+  text-align:center;
+  font-weight:700;
+  margin-bottom:6px;
+  color:#444;
+}
+
+/* Ensure print matches thermal behavior */
+.receipt{-webkit-print-color-adjust:exact; print-color-adjust:exact;}
+@media print{
+  body{ background:#fff; margin:0; padding:0; }
+  .receipt{ width:80mm; margin:0; padding:8px; box-shadow:none; }
+}
+

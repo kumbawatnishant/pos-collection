@@ -1,0 +1,252 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Reports</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="navbar">
+    <div class="nav-inner">
+      <div class="brand">Sajanpur Toll POS</div>
+      <div class="tabs">
+        <a class="tab" href="/pages/toll.html">Toll Collection</a>
+        <a class="tab active" href="/pages/reports.html">Reports</a>
+      </div>
+      <button class="btn danger" type="button" id="logoutBtn">Logout</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <h2>Daily Reports</h2>
+      <p class="subtitle">Generate daily toll collection reports with filters.</p>
+
+      <form id="dailyForm">
+        <div class="form-grid">
+          <div class="field">
+            <label>Payment Mode</label>
+            <select name="payment_mode" required>
+              <option value="All">All</option>
+              <option value="Cash">Cash</option>
+              <option value="Online">Online</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Booth/Lane</label>
+            <select name="lane" required>
+              <option value="All">All Lanes</option>
+              <option value="LANE-9">Lane-9</option>
+              <option value="LANE-10">Lane-10</option>
+              <option value="LANE-15">Lane-15</option>
+              <option value="SWS/000SWS">SWS/000SWS</option>
+              <option value="SWN/000SWN">SWN/000SWN</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>From Date</label>
+            <input type="date" name="date_from" required />
+          </div>
+
+          <div class="field">
+            <label>To Date</label>
+            <input type="date" name="date_to" required />
+          </div>
+        </div>
+
+        <div style="margin-top:14px;display:flex;gap:10px;align-items:center;">
+          <button class="btn primary" type="submit">Generate Daily</button>
+          <span id="dailyStatus" class="small"></span>
+        </div>
+      </form>
+
+      <div id="dailyResults"></div>
+    </div>
+
+    <div class="card" style="margin-top: 24px;">
+      <h2>Monthly Reports</h2>
+      <p class="subtitle">Aggregate toll collections by month.</p>
+
+      <form id="monthlyForm">
+        <div class="form-grid">
+          <div class="field">
+            <label>Payment Mode</label>
+            <select name="payment_mode" required>
+              <option value="All">All</option>
+              <option value="Cash">Cash</option>
+              <option value="Online">Online</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Booth/Lane</label>
+            <select name="lane" required>
+              <option value="All">All Lanes</option>
+              <option value="LANE-9">Lane-9</option>
+              <option value="LANE-10">Lane-10</option>
+              <option value="LANE-15">Lane-15</option>
+              <option value="SWS/000SWS">SWS/000SWS</option>
+              <option value="SWN/000SWN">SWN/000SWN</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>From Month</label>
+            <input type="month" name="month_from" required />
+          </div>
+
+          <div class="field">
+            <label>To Month</label>
+            <input type="month" name="month_to" required />
+          </div>
+        </div>
+
+        <div style="margin-top:14px;display:flex;gap:10px;align-items:center;">
+          <button class="btn primary" type="submit">Generate Monthly</button>
+          <span id="monthlyStatus" class="small"></span>
+        </div>
+      </form>
+
+      <div id="monthlyResults"></div>
+    </div>
+  </div>
+
+  <script>
+    const LOGIN_KEY = 'toll_pos_auth';
+    if (localStorage.getItem(LOGIN_KEY) !== '1') {
+      window.location.href = '/index.html';
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      localStorage.removeItem(LOGIN_KEY);
+      window.location.href = '/index.html';
+    });
+
+    const dailyForm = document.getElementById('dailyForm');
+    const dailyStatus = document.getElementById('dailyStatus');
+    const dailyResults = document.getElementById('dailyResults');
+
+    const monthlyForm = document.getElementById('monthlyForm');
+    const monthlyStatus = document.getElementById('monthlyStatus');
+    const monthlyResults = document.getElementById('monthlyResults');
+
+    function escapeHtml(s){
+      return String(s ?? '').replace(/[&<>\"']/g, (c) => ({
+        '&':'&amp;','<':'<','>':'>','"':'"',"'":'&#39;'
+      }[c]));
+    }
+
+    function money(n){
+      const x = Number(n) || 0;
+      return x.toFixed(2);
+    }
+
+    dailyForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      dailyResults.innerHTML = '';
+      dailyStatus.textContent = 'Loading...';
+
+      const fd = new FormData(dailyForm);
+      const q = new URLSearchParams();
+      for (const [k,v] of fd.entries()) q.set(k, v);
+      q.set('report_type', 'daily');
+
+      const res = await fetch('/api/reports?' + q.toString());
+      const text = await res.text();
+      let rows;
+      try { rows = JSON.parse(text); } catch { rows = { error: text }; }
+
+      if (!rows || rows.error) {
+        dailyStatus.textContent = 'Error: ' + (rows && rows.error ? rows.error : 'Unknown');
+        return;
+      }
+
+      dailyStatus.textContent = '';
+      if (rows.length === 0) {
+        dailyResults.innerHTML = '<p class="small">No data found for selected filters.</p>';
+        return;
+      }
+
+      let html = '<table><thead><tr><th>S.No</th><th>Date & Time</th><th>Vehicle No</th><th>Booth</th><th>Toll Amount</th><th>Payment Mode</th></tr></thead><tbody>';
+
+      let total = 0;
+      rows.forEach((r, idx) => {
+        total += Number(r.toll_amount || 0);
+        html += `<tr>` +
+          `<td>${idx+1}</td>` +
+          `<td>${escapeHtml(r.created_at || '')}</td>` +
+          `<td>${escapeHtml(r.vehicle_no || '')}</td>` +
+          `<td>${escapeHtml(r.booth_no || '')}</td>` +
+          `<td>${money(r.toll_amount)}</td>` +
+          `<td>${escapeHtml(r.payment_mode || '')}</td>` +
+          `</tr>`;
+      });
+
+      html += '</tbody>';
+      html += `<tfoot><tr><td colspan="4"><strong>Total</strong></td><td><strong>${money(total)}</strong></td><td></td></tr></tfoot>`;
+      html += '</table>';
+      dailyResults.innerHTML = html;
+    });
+
+    monthlyForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      monthlyResults.innerHTML = '';
+      monthlyStatus.textContent = 'Loading...';
+
+      const fd = new FormData(monthlyForm);
+
+      const mFrom = fd.get('month_from'); 
+      const mTo = fd.get('month_to');     
+      
+      const dateFrom = mFrom + '-01';
+      const [yyyy, mm] = mTo.split('-');
+      // Determine the final day for the user's selected To month
+      const lastDay = new Date(yyyy, mm, 0).getDate();
+      const dateTo = `${yyyy}-${mm}-${String(lastDay).padStart(2, '0')}`;
+
+      const q = new URLSearchParams();
+      q.set('report_type', 'monthly');
+      q.set('payment_mode', fd.get('payment_mode'));
+      q.set('lane', fd.get('lane'));
+      q.set('date_from', dateFrom);
+      q.set('date_to', dateTo);
+
+      const res = await fetch('/api/reports?' + q.toString());
+      const text = await res.text();
+      let rows;
+      try { rows = JSON.parse(text); } catch { rows = { error: text }; }
+
+      if (!rows || rows.error) {
+        monthlyStatus.textContent = 'Error: ' + (rows && rows.error ? rows.error : 'Unknown');
+        return;
+      }
+
+      monthlyStatus.textContent = '';
+      if (rows.length === 0) {
+        monthlyResults.innerHTML = '<p class="small">No data found for selected filters.</p>';
+        return;
+      }
+
+      let html = '<table><thead><tr><th>S.No</th><th>Month</th><th>Booth</th><th>Total Toll</th></tr></thead><tbody>';
+      let total = 0;
+      rows.forEach((r, idx) => {
+        total += Number(r.total_toll || 0);
+        html += `<tr>` +
+          `<td>${idx+1}</td>` +
+          `<td>${escapeHtml(r.period || '')}</td>` +
+          `<td>${escapeHtml(r.booth_no || '')}</td>` +
+          `<td><strong>${money(r.total_toll)}</strong></td>` +
+          `</tr>`;
+      });
+
+      html += '</tbody>';
+      html += `<tfoot><tr><td colspan="3"><strong>Grand Total</strong></td><td><strong>${money(total)}</strong></td></tr></tfoot>`;
+      html += '</table>';
+      monthlyResults.innerHTML = html;
+    });
+  </script>
+</body>
+</html>

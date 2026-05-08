@@ -1,0 +1,81 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sajanpur Toll POS - Login</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="card" style="max-width:520px;margin:40px auto;">
+      <div style="text-align:center;margin-bottom:10px;">
+        <div class="brand" style="font-size:18px;">Sajanpur Toll POS</div>
+        <div class="subtitle">Admin Login</div>
+      </div>
+
+      <form id="loginForm">
+        <div class="field">
+          <label>Username</label>
+          <input name="username" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input name="password" type="password" autocomplete="current-password" required />
+        </div>
+
+        <div style="margin-top:14px;display:flex;gap:10px;">
+          <button class="btn primary" type="submit">Login</button>
+          <button class="btn" type="button" id="resetBtn">Reset</button>
+        </div>
+
+        <div id="msg" class="toast" style="display:none; margin-top:14px;"></div>
+        <p class="small" style="margin-top:12px;">Note: This is a simple admin gate stored in the browser. Use server-side auth for production hardening.</p>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const LOGIN_KEY = 'toll_pos_auth';
+
+    // Configure here
+    const ADMIN_USER = 'admin';
+    const ADMIN_PASS = 'admin123';
+
+    const form = document.getElementById('loginForm');
+    const msg = document.getElementById('msg');
+    const resetBtn = document.getElementById('resetBtn');
+
+    function showToast(text, kind){
+      msg.style.display = 'block';
+      msg.className = 'toast ' + (kind === 'ok' ? 'ok' : 'err');
+      msg.textContent = text;
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const u = String(fd.get('username') || '').trim();
+      const p = String(fd.get('password') || '');
+
+      if (u === ADMIN_USER && p === ADMIN_PASS){
+        localStorage.setItem(LOGIN_KEY, '1');
+        window.location.href = '/pages/toll.html';
+      } else {
+        showToast('Invalid username or password', 'err');
+      }
+    });
+
+    resetBtn.addEventListener('click', () => {
+      form.reset();
+      msg.style.display = 'none';
+    });
+
+    // If already logged in
+    if (localStorage.getItem(LOGIN_KEY) === '1') {
+      window.location.href = '/pages/toll.html';
+    }
+  </script>
+</body>
+</html>
+

@@ -1,0 +1,143 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Receipt Preview</title>
+  <link rel="stylesheet" href="/receipt.css" />
+</head>
+<body>
+  <div style="padding:16px; text-align:center;">
+    <button class="btn" type="button" onclick="window.print()">Print</button>
+  </div>
+
+  <div id="receiptWrap">
+    <div class="receipt" id="receipt" aria-label="Receipt">
+      <!-- Filled by JS -->
+    </div>
+  </div>
+
+  <script>
+    function esc(s){
+      return String(s ?? '').replace(/[&<>\"']/g, (c)=>({
+        '&':'&amp;','<':'<','>':'>','"':'"',"'":'&#39;'
+      }[c]));
+    }
+
+    const params = new URLSearchParams(window.location.search);
+
+    const createdAt = params.get('created_at') || '';
+    const ticketNo = params.get('ticket_no') || '';
+    const boothNo = params.get('booth_no') || '';
+    const vehicleNo = params.get('vehicle_no') || '';
+    const vehicleType = params.get('vehicle_type') || '';
+    const paymentMode = params.get('payment_mode') || '';
+
+    const tollAmount = Number(params.get('toll_amount') || 0) || 0;
+    const overloadFee = Number(params.get('overload_fee') || 0) || 0;
+    const standardWeight = Number(params.get('standard_weight') || 0) || 0;
+    const actualWeight = Number(params.get('actual_weight') || 0) || 0;
+
+    // Static template pieces derived from your example
+    const POS_TOLL_PLAZA = 'Shahjahanpur (115KM on NH-43)';
+    const POS_SECTION = '42.700-162KM on NH-48';
+
+    // Mapping for example fields
+    const boothOperator = boothNo === 'LANE-9' || boothNo === 'LANE-10' ? `04 & 02133` : boothNo;
+
+    function formatDateTime(dateStr){
+      // If backend provides ISO, display nicely
+      const d = dateStr ? new Date(dateStr) : null;
+      if (!d || isNaN(d.getTime())) return params.get('created_at') || '';
+      // dd.mm.yyyy hh:mm
+      const dd = String(d.getDate()).padStart(2,'0');
+      const mm = String(d.getMonth()+1).padStart(2,'0');
+      const yyyy = d.getFullYear();
+      const hh = String(d.getHours()).padStart(2,'0');
+      const mi = String(d.getMinutes()).padStart(2,'0');
+      return `${dd}.${mm}.${yyyy} ${hh}:${mi}`;
+    }
+
+    const dtLabel = formatDateTime(createdAt);
+
+    const html = `
+      <div class="receipt-header" style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 16px;">
+        <img class="receipt-logo" src="/nhai-logo.png" alt="NHAI" style="height: 50px; width: auto;" />
+        <div style="text-align: left;">
+          <h1 style="margin: 0; font-size: 18px; line-height: 1.2;">National Highways Authority of India</h1>
+        </div>
+      </div>
+
+
+      <div class="receipt-plaza">
+        <p><strong>Toll Plaza:</strong> ${esc(POS_TOLL_PLAZA)}</p>
+        <p><strong>Section:</strong> ${esc(POS_SECTION)}</p>
+      </div>
+
+      <div class="receipt-row">
+        <span class="receipt-label">Ticket No</span>
+        <span class="receipt-value">${esc(ticketNo)}</span>
+      </div>
+
+      <div class="receipt-row">
+        <span class="receipt-label">Booth &amp; Operator</span>
+        <span class="receipt-value">${esc(boothOperator)}</span>
+      </div>
+
+      <div class="receipt-row">
+        <span class="receipt-label">Date &amp; Time</span>
+        <span class="receipt-value">${esc(dtLabel)}</span>
+      </div>
+
+      <div class="receipt-row">
+        <span class="receipt-label">Vehicle No.</span>
+        <span class="receipt-value">${esc(vehicleNo)}</span>
+      </div>
+
+      <div class="receipt-row">
+        <span class="receipt-label">Type of Vehicle</span>
+        <span class="receipt-value">${esc(vehicleType)}</span>
+      </div>
+
+      <div class="receipt-row">
+        <span class="receipt-label">Type of Journey</span>
+        <span class="receipt-value">Tag</span>
+      </div>
+
+      <div class="receipt-row">
+        <span class="receipt-label">Fee</span>
+        <span class="receipt-value">Rs ${esc(tollAmount.toFixed(0))}</span>
+      </div>
+
+      <hr class="receipt-divider" />
+      <div class="receipt-overweight">
+        <p class="section-title">Only for Overloaded Vehicle</p>
+        <div class="receipt-row">
+          <span class="receipt-label">Standard Weight of Vehicle</span>
+          <span class="receipt-value">${esc(standardWeight)} KG</span>
+        </div>
+        <div class="receipt-row">
+          <span class="receipt-label">Actual Weight of Vehicle</span>
+          <span class="receipt-value">${esc(actualWeight)} KG</span>
+        </div>
+        <div class="receipt-row">
+          <span class="receipt-label">Overweight Vehicle Fees</span>
+          <span class="receipt-value">Rs ${esc(overloadFee.toFixed(0))}</span>
+        </div>
+
+        <div style="text-align:center; margin-top:8px; font-weight:700;">
+          WISH YOU SAFE &amp; HAPPY JOURNEY
+        </div>
+      </div>
+      <hr class="receipt-divider" />
+    `;
+
+    document.getElementById('receipt').innerHTML = html;
+  </script>
+
+  <style>
+    /* quick button styling to avoid dependency on styles.css */
+    .btn{ border:1px solid #e5e7eb; background:#fff; color:#111827; padding:10px 12px; border-radius:10px; font-weight:700; cursor:pointer; }
+  </style>
+</body>
+</html>
