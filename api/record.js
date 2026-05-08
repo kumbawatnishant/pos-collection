@@ -1,8 +1,15 @@
-const { json } = require('micro');
 const localDb = require('../db');
 const { insertToll } = require('../db_turso');
-const { formatISO } = require('date-fns');
 
+const readBody = async (req) => {
+  if (req.body && Object.keys(req.body).length > 0) {
+    return typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+  }
+  const buffers = [];
+  for await (const chunk of req) buffers.push(chunk);
+  const data = Buffer.concat(buffers).toString();
+  return data ? JSON.parse(data) : {};
+};
 
 module.exports = async (req, res) => {
   try {
@@ -17,13 +24,7 @@ module.exports = async (req, res) => {
 
     // If Turso is configured, write to Turso and return.
     if (hasTurso) {
-      let body;
-      if (req.body && Object.keys(req.body).length > 0) {
-        body = req.body;
-      } else {
-        body = await json(req);
-      }
-
+      const body = await readBody(req);
       const {
         vehicle_no,
         vehicle_type = '',
@@ -36,7 +37,7 @@ module.exports = async (req, res) => {
       } = body;
 
       const created_at = new Date();
-      const created_at_iso = formatISO(created_at);
+      const created_at_iso = created_at.toISOString();
 
       const ticket_suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
       const ticket_no = String(Date.now()) + ticket_suffix;
@@ -75,13 +76,7 @@ module.exports = async (req, res) => {
     // Fallback to local sqlite file.
     await localDb.init();
 
-    let body;
-    if (req.body && Object.keys(req.body).length > 0) {
-      body = req.body;
-    } else {
-      body = await json(req);
-    }
-
+    const body = await readBody(req);
     const {
       vehicle_no,
       vehicle_type = '',
@@ -94,7 +89,7 @@ module.exports = async (req, res) => {
     } = body;
 
     const created_at = new Date();
-    const created_at_iso = formatISO(created_at);
+    const created_at_iso = created_at.toISOString();
 
     const ticket_suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
     const ticket_no = String(Date.now()) + ticket_suffix;
