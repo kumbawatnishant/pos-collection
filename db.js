@@ -2,15 +2,20 @@ const fs = require('fs');
 const path = require('path');
 const initSqlJs = require('sql.js');
 
-const DB_DIR = path.join(__dirname, 'data');
+const isVercel = !!process.env.VERCEL;
+const DB_DIR = isVercel ? path.join('/tmp', 'data') : path.join(__dirname, 'data');
 const DB_FILE = path.join(DB_DIR, 'toll.sqlite');
-
-if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
 
 let SQL;
 let db;
 
 async function init() {
+  try {
+    if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
+  } catch (err) {
+    console.warn('Could not create local DB directory:', err.message);
+  }
+
   if (!SQL) SQL = await initSqlJs({});
 
   if (fs.existsSync(DB_FILE)) {
@@ -54,9 +59,13 @@ async function init() {
 }
 
 function persist() {
-  const data = db.export();
-  const buffer = Buffer.from(data);
-  fs.writeFileSync(DB_FILE, buffer);
+  try {
+    const data = db.export();
+    const buffer = Buffer.from(data);
+    fs.writeFileSync(DB_FILE, buffer);
+  } catch (err) {
+    console.warn('Could not save local DB file:', err.message);
+  }
 }
 
 function run(sql, params=[]){
