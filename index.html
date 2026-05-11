@@ -39,8 +39,11 @@
     const LOGIN_KEY = 'toll_pos_auth';
 
     // Configure here
-    const ADMIN_USER = 'admin';
+    const ADMIN_USER = 'superadmin';
     const ADMIN_PASS = 'admin123';
+
+    const IGATPURI_USER = 'igatpuri';
+    const IGATPURI_PASS = 'igatpuri123';
 
     const form = document.getElementById('loginForm');
     const msg = document.getElementById('msg');
@@ -61,6 +64,9 @@
       if (u === ADMIN_USER && p === ADMIN_PASS){
         localStorage.setItem(LOGIN_KEY, '1');
         window.location.href = '/pages/toll.html';
+      } else if (u === IGATPURI_USER && p === IGATPURI_PASS){
+        localStorage.setItem(LOGIN_KEY, 'igatpuri');
+        window.location.href = '/pages/toll-igatpuri.html';
       } else {
         showToast('Invalid username or password', 'err');
       }
@@ -72,10 +78,12 @@
     });
 
     // If already logged in
-    if (localStorage.getItem(LOGIN_KEY) === '1') {
+    const role = localStorage.getItem(LOGIN_KEY);
+    if (role === '1') {
       window.location.href = '/pages/toll.html';
+    } else if (role === 'igatpuri') {
+      window.location.href = '/pages/toll-igatpuri.html';
     }
   </script>
 </body>
 </html>
-

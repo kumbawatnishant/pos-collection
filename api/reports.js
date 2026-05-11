@@ -1,24 +1,40 @@
 const { parse } = require('url');
-const localDb = require('../db');
-const { queryDaily, queryMonthly } = require('../db_turso');
+const localDb = require('../lib/db');
+const { queryDaily, queryMonthly } = require('../lib/db_turso');
+
+const readBody = async (req) => {
+  if (req.body && Object.keys(req.body).length > 0) {
+    return typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+  }
+  const buffers = [];
+  for await (const chunk of req) buffers.push(chunk);
+  const data = Buffer.concat(buffers).toString();
+  if (!data) return {};
+  try {
+    return JSON.parse(data);
+  } catch {
+    return Object.fromEntries(new URLSearchParams(data).entries());
+  }
+};
 
 module.exports = async (req, res) => {
   try {
     const hasTurso = !!(process.env.toll_TURSO_AUTH_TOKEN && process.env.toll_TURSO_DATABASE_URL);
 
     if (!hasTurso) await localDb.init();
-    const q = req.query || parse(req.url, true).query;
+    let q = req.query || parse(req.url, true).query || {};
+    if (req.method === 'POST') {
+      const body = await readBody(req);
+      q = { ...q, ...body };
+    }
+
     const report_type = q.report_type || 'daily';
-    const date_from = q.date_from ? String(q.date_from).substring(0, 10) : null;
-    const date_to = q.date_to ? String(q.date_to).substring(0, 10) : null;
+    const istDate = new Date(Date.now() + (5.5 * 60 * 60 * 1000));
+    const today = istDate.toISOString().substring(0, 10);
+    const date_from = q.date_from ? String(q.date_from).substring(0, 10) : today;
+    const date_to = q.date_to ? String(q.date_to).substring(0, 10) : today;
     const payment_mode = q.payment_mode || 'All';
     const lane = q.lane || 'All';
-
-    if (!date_from || !date_to) {
-      res.statusCode = 400;
-      res.end(JSON.stringify({ error: 'date_from and date_to are required' }));
-      return;
-    }
 
     if (report_type === 'daily') {
       let rows;

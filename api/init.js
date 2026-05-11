@@ -1,5 +1,5 @@
-const localDb = require('../db');
-const { initTurso } = require('../db_turso');
+const localDb = require('../lib/db');
+const { initTurso } = require('../lib/db_turso');
 
 module.exports = async (req, res) => {
   try {

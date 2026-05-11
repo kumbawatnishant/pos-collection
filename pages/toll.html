@@ -1,0 +1,327 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Toll Collection</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    @media screen {
+      #printArea { display: none; }
+    }
+
+    /* === RECEIPT CONTAINER === */
+    .receipt {
+      width: 80mm;                 /* Standard thermal paper width */
+      max-width: 320px;
+      background: #ffffff;
+      color: #000000;              /* Pure black for thermal printing */
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 13px;
+      font-weight: bold;
+      line-height: 1.4;
+      padding: 12px 10px;
+      margin: 0 auto;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* === HEADER / LOGO AREA === */
+    .receipt-header { text-align: center; margin-bottom: 8px; }
+    .receipt-logo { display: inline-block; vertical-align: middle; width: 50px; height: auto; margin-right: 5px; }
+    .receipt-header-text { display: inline-block; vertical-align: middle; text-align: left; width: calc(100% - 65px); }
+    .receipt-header h1 { font-size: 11px; font-weight: bold; text-transform: uppercase; margin: 0 0 2px 0; color: #000; line-height: 1.1; }
+    .receipt-header h2 { font-size: 11px; font-weight: bold; margin: 0; color: #000; line-height: 1.1; }
+
+    /* === TOLL PLAZA INFO === */
+    .receipt-plaza { text-align: center; font-size: 12px; margin-bottom: 10px; color: #000; }
+    .receipt-plaza p { margin: 2px 0; }
+
+    /* === DETAIL ROWS (Label : Value) === */
+    .receipt-row { display: flex; justify-content: space-between; margin: 3px 0; }
+    .receipt-label { flex: 1; text-align: left; }
+    .receipt-value { flex: 1; text-align: right; font-weight: bold; }
+    .receipt-label::after { content: " :"; }
+
+    /* === SEPARATOR LINE === */
+    .receipt-divider { border: none; border-top: 1.5px dashed #000; margin: 10px 0; width: 100%; }
+
+    /* === OVERWEIGHT SECTION === */
+    .receipt-overweight { font-size: 12px; color: #000; }
+    .receipt-overweight .section-title { text-align: center; font-weight: bold; margin-bottom: 6px; color: #000; }
+
+    /* === PRINT OPTIMIZATIONS === */
+    @media print {
+      @page { margin: 0; }
+      body > *:not(#printArea) { display: none !important; }
+      body { background: #fff !important; margin: 0; padding: 0; }
+      #printArea { display: block !important; width: 100%; }
+      .receipt { box-shadow: none; width: 80mm; margin: 0; padding: 8px; page-break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="navbar">
+    <div class="nav-inner">
+      <div class="brand">Sajanpur Toll POS</div>
+      <div class="tabs">
+        <a class="tab active" href="/pages/toll.html">Toll Collection</a>
+        <a class="tab" href="/pages/reports.html">Reports</a>
+      </div>
+      <button class="btn danger" type="button" id="logoutBtn">Logout</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="card" style="max-width:720px;">
+      <h2>Toll Collection</h2>
+      <p class="subtitle">Record toll data and open a thermal receipt preview for printing.</p>
+
+      <form id="tollForm">
+        <div class="form-grid">
+          <div class="field">
+            <label>Booth/Lane Number</label>
+            <select name="booth_no" required>
+              <option value="LANE-9">Lane-9</option>
+              <option value="LANE-10">Lane-10</option>
+              <option value="LANE-15">Lane-15</option>
+              <option value="SWS/000SWS">SWS/000SWS</option>
+              <option value="SWN/000SWN">SWN/000SWN</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Payment Mode</label>
+            <select name="payment_mode" required>
+              <option value="Cash">Cash</option>
+              <option value="Online">Online</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Vehicle Type</label>
+            <select name="vehicle_type" required>
+              <option value="CAR/JEEP">CAR/JEEP</option>
+              <option value="TRUCK/BUS">TRUCK/BUS</option>
+              <option value="4-6 AXEL">4-6 AXEL</option>
+              <option value="LCV">LCV</option>
+              <option value="3 AXEL Truck/Bus">3 AXEL Truck/Bus</option>
+              <option value="7 AXEL">7 AXEL</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Vehicle Number</label>
+            <input name="vehicle_no" required />
+          </div>
+
+          <div class="field">
+            <label>Toll Amount (Rs)</label>
+            <input type="number" step="0.01" name="toll_amount" required min="0" />
+          </div>
+
+          <div class="field">
+            <label>Standard Weight (kg)</label>
+            <input type="number" step="0.01" name="standard_weight" min="0" />
+          </div>
+
+          <div class="field" style="grid-column:1/-1;">
+            <label>Actual Weight (kg)</label>
+            <input type="number" step="0.01" name="actual_weight" min="0" />
+          </div>
+        </div>
+
+        <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+          <button class="btn primary" type="submit">Record & Print Receipt</button>
+          <span id="status" class="small"></span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="printArea"></div>
+
+  <script>
+    const LOGIN_KEY = 'toll_pos_auth';
+    if (localStorage.getItem(LOGIN_KEY) !== '1') {
+      window.location.href = '/index.html';
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      localStorage.removeItem(LOGIN_KEY);
+      window.location.href = '/index.html';
+    });
+
+    const form = document.getElementById('tollForm');
+    const status = document.getElementById('status');
+
+    const vehicleTypeSelect = form.querySelector('[name="vehicle_type"]');
+    const tollAmountInput = form.querySelector('[name="toll_amount"]');
+
+    const vehiclePrices = {
+      'CAR/JEEP': 195,
+      'TRUCK/BUS': 665,
+      '4-6 AXEL': 1045,
+      'LCV': 320,
+      '3 AXEL Truck/Bus': 730,
+      '7 AXEL': 1275
+    };
+
+    function updateTollAmount() {
+      const selectedType = vehicleTypeSelect.value;
+      if (vehiclePrices[selectedType] !== undefined) {
+        tollAmountInput.value = vehiclePrices[selectedType];
+      }
+    }
+
+    vehicleTypeSelect.addEventListener('change', updateTollAmount);
+    
+    // Set initial value
+    updateTollAmount();
+
+    function toISODateOnly(dateStr){
+      // not used for this page
+      return dateStr;
+    }
+
+    function esc(s){
+      return String(s ?? '').replace(/[&<>"']/g, (c)=>({'&':'&amp;','<':'<','>':'>','"':'"',"'":'&#39;'}[c]));
+    }
+
+    function formatDateTime(dateStr){
+      const d = dateStr ? new Date(dateStr) : null;
+      if (!d || isNaN(d.getTime())) return dateStr || '';
+      const dd = String(d.getUTCDate()).padStart(2,'0');
+      const mm = String(d.getUTCMonth()+1).padStart(2,'0');
+      const yyyy = d.getUTCFullYear();
+      const hh = String(d.getUTCHours()).padStart(2,'0');
+      const mi = String(d.getUTCMinutes()).padStart(2,'0');
+      return `${dd}.${mm}.${yyyy} ${hh}:${mi}`;
+    }
+
+    let isProcessing = false;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (isProcessing) return; // Prevent any double-clicks instantly
+      isProcessing = true;
+      const submitBtn = form.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+      status.textContent = 'Recording...';
+
+      const fd = new FormData(form);
+      const vehicle_no = String(fd.get('vehicle_no') || '').trim().toUpperCase();
+      const vehicle_type = String(fd.get('vehicle_type') || '');
+      const booth_no = String(fd.get('booth_no') || '');
+      const payment_mode = String(fd.get('payment_mode') || 'Cash');
+
+      const toll_amount = parseFloat(fd.get('toll_amount')) || 0;
+      const standard_weight = parseFloat(fd.get('standard_weight')) || 0;
+      const actual_weight = parseFloat(fd.get('actual_weight')) || 0;
+
+      // Simple rule (matches typical POS overload logic):
+      // overweight_fee = toll_amount only when actual_weight > standard_weight
+      const overload_fee = actual_weight > standard_weight && standard_weight > 0 ? toll_amount : 0;
+
+      const payload = {
+        vehicle_no,
+        vehicle_type,
+        booth_no,
+        payment_mode,
+        toll_amount,
+        overload_fee,
+        standard_weight,
+        actual_weight
+      };
+
+      const res = await fetch('/api/record', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      if (!data || !data.success) {
+        status.textContent = 'Error: ' + (data && data.error ? data.error : 'Unknown');
+        submitBtn.disabled = false;
+        isProcessing = false;
+        return;
+      }
+
+      status.textContent = 'Saved. Ticket ' + (data.ticket_no || '') + '. Printing...';
+
+      const POS_TOLL_PLAZA = 'Shahjahanpur (115KM on NH-43)';
+      const POS_SECTION = '42.700-162KM on NH-48';
+      const boothOperator = booth_no === 'LANE-9' || booth_no === 'LANE-10' ? `04 & 02133` : booth_no;
+      const dtLabel = formatDateTime(data.created_at);
+
+      let overloadHtml = `
+        <div class="receipt-overweight">
+          <p class="section-title">Only for Overloaded Vehicle</p>
+          <div class="receipt-row">
+            <span class="receipt-label">Standard Weight of Vehicle</span>
+            <span class="receipt-value">${esc(standard_weight)} KG</span>
+          </div>
+          <div class="receipt-row">
+            <span class="receipt-label">Actual Weight of Vehicle</span>
+            <span class="receipt-value">${esc(actual_weight)} KG</span>
+          </div>
+          <div class="receipt-row">
+            <span class="receipt-label">Overweight Vehicle Fees</span>
+            <span class="receipt-value">Rs ${esc(overload_fee.toFixed(0))}</span>
+          </div>
+        </div>
+        <hr class="receipt-divider" />
+      `;
+
+      document.getElementById('printArea').innerHTML = `
+        <div class="receipt">
+          <!-- Header -->
+          <div class="receipt-header">
+            <img src="/nhai-logo.png" class="receipt-logo" alt="NHAI">
+            <div class="receipt-header-text">
+              <h1>National Highways Authority of India</h1>
+              <h2>National Highways Authority of India</h2>
+            </div>
+          </div>
+          
+          <!-- Plaza Info -->
+          <div class="receipt-plaza">
+            <p><strong>Toll Plaza:</strong> ${esc(POS_TOLL_PLAZA)}</p>
+            <p><strong>Section:</strong> ${esc(POS_SECTION)}</p>
+          </div>
+          
+          <!-- Details -->
+          <div class="receipt-row"><span class="receipt-label">Ticket No</span><span class="receipt-value">${esc(data.ticket_no)}</span></div>
+          <div class="receipt-row"><span class="receipt-label">Booth &amp; Operator</span><span class="receipt-value">${esc(boothOperator)}</span></div>
+          <div class="receipt-row"><span class="receipt-label">Date &amp; Time</span><span class="receipt-value">${esc(dtLabel)}</span></div>
+          <div class="receipt-row"><span class="receipt-label">Vehicle No.</span><span class="receipt-value">${esc(vehicle_no)}</span></div>
+          <div class="receipt-row"><span class="receipt-label">Type of Vehicle</span><span class="receipt-value">${esc(vehicle_type)}</span></div>
+          <div class="receipt-row"><span class="receipt-label">Type of Journey</span><span class="receipt-value">Tag</span></div>
+          <div class="receipt-row"><span class="receipt-label">Fee</span><span class="receipt-value">Rs ${esc(toll_amount.toFixed(0))}</span></div>
+          
+          <hr class="receipt-divider" />
+          
+          <!-- Overweight Section -->
+          ${overloadHtml}
+        </div>
+      `;
+
+      // A tiny delay ensures the browser safely renders the receipt before asking the printer to print
+      setTimeout(() => {
+        window.print();
+        
+        // We intentionally do NOT erase the printArea here. 
+        // Thermal printer spoolers need time to read the DOM even after the dialog closes.
+        // The receipt remains hidden on screen via CSS, and will just be overwritten by the next vehicle!
+
+        form.reset();
+        updateTollAmount();
+        submitBtn.disabled = false;
+        status.textContent = 'Ready for next vehicle.';
+        isProcessing = false; // Unlock for the next vehicle
+      }, 500); // Increased delay slightly to ensure DOM is fully painted
+    });
+  </script>
+</body>
+</html>

@@ -1,5 +1,5 @@
-const localDb = require('../db');
-const { insertToll } = require('../db_turso');
+const localDb = require('../lib/db');
+const { insertToll } = require('../lib/db_turso');
 
 const readBody = async (req) => {
   if (req.body && Object.keys(req.body).length > 0) {
@@ -36,7 +36,8 @@ module.exports = async (req, res) => {
         actual_weight = 0,
       } = body;
 
-      const created_at = new Date();
+      // Offset time to IST (UTC +5:30) so reports match local calendar days
+      const created_at = new Date(Date.now() + (5.5 * 60 * 60 * 1000));
       const created_at_iso = created_at.toISOString();
 
       const ticket_suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
@@ -74,7 +75,9 @@ module.exports = async (req, res) => {
     }
 
     // Fallback to local sqlite file.
+    // Always ensure schema exists.
     await localDb.init();
+
 
     const body = await readBody(req);
     const {
@@ -88,7 +91,8 @@ module.exports = async (req, res) => {
       actual_weight = 0,
     } = body;
 
-    const created_at = new Date();
+    // Offset time to IST (UTC +5:30) so reports match local calendar days
+    const created_at = new Date(Date.now() + (5.5 * 60 * 60 * 1000));
     const created_at_iso = created_at.toISOString();
 
     const ticket_suffix = Math.random().toString(36).slice(2, 8).toUpperCase();

@@ -1,10 +1,4 @@
 {
-  "rewrites": [
-    { "source": "/", "destination": "/public/index.html" },
-    { "source": "/index.html", "destination": "/public/index.html" },
-    { "source": "/pages/(.*)", "destination": "/public/pages/$1" },
-    { "source": "/styles.css", "destination": "/public/styles.css" },
-    { "source": "/receipt.css", "destination": "/public/receipt.css" },
-    { "source": "/nhai-logo.png", "destination": "/public/nhai-logo.png" }
-  ]
+  "cleanUrls": true
 }
+

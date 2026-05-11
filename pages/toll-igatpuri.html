@@ -1,0 +1,392 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Igatpuri Toll Collection</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    @media screen {
+      #printArea { display: none; }
+    }
+
+    /* === RECEIPT CONTAINER === */
+    .receipt {
+      width: 80mm;                 /* Standard thermal paper width */
+      max-width: 320px;
+      background: #ffffff;
+      color: #000000;              /* Forced to pure black for thermal printing */
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      padding: 14px 12px;
+      margin: 0 auto;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* === NHAI LOGO & HEADER === */
+    .receipt-header {
+      text-align: center;
+      margin-bottom: 6px;
+    }
+
+    .receipt-logo {
+      width: 55px;
+      height: auto;
+      display: block;
+      margin: 0 auto 4px;
+    }
+
+    .receipt-header .authority-name {
+      font-size: 10px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin: 2px 0;
+      color: #000;
+    }
+
+    /* === COMPANY INFO === */
+    .receipt-company {
+      text-align: center;
+      margin: 10px 0 8px;
+    }
+
+    .receipt-company .company-name {
+      font-size: 13px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      color: #000;
+      margin-bottom: 4px;
+    }
+
+    .receipt-company .gazette-ref {
+      font-size: 11px;
+      color: #000;
+      font-style: italic;
+    }
+
+    /* === DETAIL ROWS (Label : Value) === */
+    .receipt-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin: 4px 0;
+    }
+
+    .receipt-label {
+      flex: 0 0 45%;
+      text-align: left;
+      color: #000;
+    }
+
+    .receipt-label::after {
+      content: " :";
+    }
+
+    .receipt-value {
+      flex: 0 0 55%;
+      text-align: right;
+      font-weight: normal;
+      color: #000;
+    }
+
+    /* === FEE HIGHLIGHT === */
+    .receipt-row.fee-row .receipt-value {
+      font-weight: bold;
+    }
+
+    .receipt-row.total-fee {
+      margin-top: 6px;
+    }
+
+    .receipt-row.total-fee .receipt-label,
+    .receipt-row.total-fee .receipt-value {
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    /* === QR CODE === */
+    .receipt-qr {
+      text-align: center;
+      margin: 14px 0;
+    }
+
+    .receipt-qr img {
+      width: 140px;
+      height: 140px;
+      display: block;
+      margin: 0 auto;
+    }
+
+    /* === FOOTER MESSAGE === */
+    .receipt-footer {
+      text-align: center;
+      margin-top: 12px;
+      font-size: 12px;
+      color: #000;
+      line-height: 1.6;
+    }
+
+    .receipt-footer .journey-wish {
+      font-weight: bold;
+      font-size: 13px;
+      margin-bottom: 10px;
+      color: #000;
+    }
+
+    .receipt-footer .validity-note {
+      margin: 8px 0;
+      font-size: 11px;
+    }
+
+    .receipt-footer .helpline {
+      margin-top: 10px;
+      font-size: 11px;
+      color: #000;
+    }
+
+    .receipt-footer .fastag-notice {
+      margin-top: 4px;
+      font-size: 11px;
+      font-weight: bold;
+      color: #000;
+    }
+
+    /* === PRINT OPTIMIZATION === */
+    @media print {
+      @page { margin: 0; }
+      body > *:not(#printArea) { display: none !important; }
+      body { background: #white !important; margin: 0; padding: 0; }
+      #printArea { display: block !important; width: 100%; }
+      .receipt { box-shadow: none; width: 80mm; margin: 0; padding: 8px; page-break-after: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="navbar">
+    <div class="nav-inner">
+      <div class="brand">Igatpuri Toll POS</div>
+      <button class="btn danger" type="button" id="logoutBtn">Logout</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="card" style="max-width:720px;">
+      <h2>Toll Collection</h2>
+      <p class="subtitle">Record toll data for Igatpuri Highway.</p>
+
+      <form id="tollForm">
+        <div class="form-grid">
+          <div class="field">
+            <label>Booth & Operator No.</label>
+            <input name="booth_no" required />
+          </div>
+
+          <div class="field">
+            <label>Payment Mode</label>
+            <select name="payment_mode" required>
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+              <option value="FASTag">FASTag</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Vehicle Type</label>
+            <select name="vehicle_type" required>
+              <option value="CAR/JEEP/VAN">CAR/JEEP/VAN</option>
+              <option value="TRUCK/BUS">TRUCK/BUS</option>
+              <option value="LCV">LCV</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Vehicle Number</label>
+            <input name="vehicle_no" required />
+          </div>
+
+          <div class="field">
+            <label>Toll Amount (Rs)</label>
+            <input type="number" step="0.01" name="toll_amount" required min="0" />
+          </div>
+        </div>
+
+        <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+          <button class="btn primary" type="submit">Record & Print Receipt</button>
+          <span id="status" class="small"></span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="printArea"></div>
+
+  <script>
+    const LOGIN_KEY = 'toll_pos_auth';
+    if (localStorage.getItem(LOGIN_KEY) !== 'igatpuri') {
+      window.location.href = '/index.html';
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      localStorage.removeItem(LOGIN_KEY);
+      window.location.href = '/index.html';
+    });
+
+    const form = document.getElementById('tollForm');
+    const status = document.getElementById('status');
+
+    function esc(s){
+      return String(s ?? '').replace(/[&<>"']/g, (c)=>({'&':'&amp;','<':'<','>':'>','"':'"',"'":'&#39;'}[c]));
+    }
+
+    function formatDateTime(dateStr){
+      const d = dateStr ? new Date(dateStr) : null;
+      if (!d || isNaN(d.getTime())) return dateStr || '';
+      const dd = String(d.getUTCDate()).padStart(2,'0');
+      const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+      const MMM = months[d.getUTCMonth()];
+      const yyyy = d.getUTCFullYear();
+      const hh = String(d.getUTCHours()).padStart(2,'0');
+      const mi = String(d.getUTCMinutes()).padStart(2,'0');
+      const ss = String(d.getUTCSeconds()).padStart(2,'0');
+      // Format: 09/May/2026 06:01:23
+      return `${dd}/${MMM}/${yyyy} ${hh}:${mi}:${ss}`;
+    }
+
+    let isProcessing = false;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (isProcessing) return;
+      isProcessing = true;
+      const submitBtn = form.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+      status.textContent = 'Recording...';
+
+      const fd = new FormData(form);
+      const vehicle_no = String(fd.get('vehicle_no') || '').trim().toUpperCase();
+      const vehicle_type = String(fd.get('vehicle_type') || '');
+      const booth_no = String(fd.get('booth_no') || '');
+      const payment_mode = String(fd.get('payment_mode') || 'Cash');
+      const toll_amount = parseFloat(fd.get('toll_amount')) || 0;
+
+      // Sending standard_weight, actual_weight, overload_fee as 0 since they aren't on this layout
+      const payload = {
+        vehicle_no, vehicle_type, booth_no, payment_mode, toll_amount,
+        overload_fee: 0, standard_weight: 0, actual_weight: 0
+      };
+
+      const res = await fetch('/api/record', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      if (!data || !data.success) {
+        status.textContent = 'Error: ' + (data && data.error ? data.error : 'Unknown');
+        submitBtn.disabled = false;
+        isProcessing = false;
+        return;
+      }
+
+      status.textContent = 'Saved. Ticket ' + (data.ticket_no || '') + '. Printing...';
+
+      const POS_PLAZA_NAME = 'Ghoti@Km455.485';
+      const POS_SECTION = 'Vadape - Gonde<br>(539.500 to 440.000 on NH-03)';
+      const dtLabel = formatDateTime(data.created_at);
+
+      document.getElementById('printArea').innerHTML = `
+        <div class="receipt">
+          <!-- NHAI Header -->
+          <div class="receipt-header">
+            <img src="/nhai-logo.png" class="receipt-logo" alt="NHAI Logo">
+            <div class="authority-name">NATIONAL HIGHWAYS AUTHORITY OF INDIA</div>
+          </div>
+          
+          <!-- Company Info -->
+          <div class="receipt-company">
+            <div class="company-name">IGATPURI HIGHWAY PRIVATE LIMITED</div>
+            <div class="gazette-ref">Gazette No S.O.912(E) dated 21st, April 2010</div>
+          </div>
+          
+          <!-- Details -->
+          <div class="receipt-row">
+            <span class="receipt-label">Plaza Name</span>
+            <span class="receipt-value">${POS_PLAZA_NAME}</span>
+          </div>
+          <div class="receipt-row">
+            <span class="receipt-label">Section</span>
+            <span class="receipt-value">${POS_SECTION}</span>
+          </div>
+          <div class="receipt-row">
+            <span class="receipt-label">Ticket No.</span>
+            <span class="receipt-value">${esc(data.ticket_no)}</span>
+          </div>
+          <div class="receipt-row">
+            <span class="receipt-label">Booth &amp; Operator No.</span>
+            <span class="receipt-value">${esc(booth_no)}</span>
+          </div>
+          <div class="receipt-row">
+            <span class="receipt-label">Date &amp; Time</span>
+            <span class="receipt-value">${esc(dtLabel)}</span>
+          </div>
+          <div class="receipt-row">
+            <span class="receipt-label">Vehicle No.</span>
+            <span class="receipt-value">${esc(vehicle_no)}</span>
+          </div>
+          <div class="receipt-row">
+            <span class="receipt-label">Type of Vehicle</span>
+            <span class="receipt-value">${esc(vehicle_type)}</span>
+          </div>
+          <div class="receipt-row">
+            <span class="receipt-label">Type of Journey</span>
+            <span class="receipt-value">SINGLE PASS</span>
+          </div>
+          <div class="receipt-row">
+            <span class="receipt-label">Payment mode</span>
+            <span class="receipt-value">${esc(payment_mode.toUpperCase())}</span>
+          </div>
+          <div class="receipt-row fee-row">
+            <span class="receipt-label">Toll Fee</span>
+            <span class="receipt-value">Rs. ${esc(toll_amount.toFixed(2))}</span>
+          </div>
+          <div class="receipt-row total-fee">
+            <span class="receipt-label">TOTAL FEE</span>
+            <span class="receipt-value">Rs. ${esc(toll_amount.toFixed(2))}</span>
+          </div>
+          
+          <!-- QR Code -->
+          <div class="receipt-qr">
+            <img src="/qr-code.png" alt="QR Code">
+          </div>
+          
+          <!-- Footer -->
+          <div class="receipt-footer">
+            <div class="journey-wish">"WISH YOU SAFE &amp; HAPPY JOURNEY"</div>
+            <div class="validity-note">
+              Single Ticket is Valid once for Pass-Through in next 24 hrs. at Next Plaza
+            </div>
+            <div class="helpline">HIV - AIDs Helpline no. 1097</div>
+            <div class="fastag-notice">
+              All Fee Payments Via FASTag only<br>
+              w.e.f 15 December 2019
+            </div>
+          </div>
+        </div>
+      `;
+
+      setTimeout(() => {
+        window.print();
+        form.reset();
+        submitBtn.disabled = false;
+        status.textContent = 'Ready for next vehicle.';
+        isProcessing = false;
+      }, 500);
+    });
+  </script>
+</body>
+</html>
